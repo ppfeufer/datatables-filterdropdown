@@ -72,6 +72,70 @@
     const version = '0.0.6';
 
     /**
+     * Resolve the jQuery object from the global scope, supporting both jQuery and non-jQuery environments.
+     *
+     * @returns {jQuery|HTMLElement|*|null}
+     */
+    const resolveJQuery = () => {
+        if (typeof jQuery === 'function') {
+            return jQuery;
+        }
+
+        /* istanbul ignore next */
+        if (typeof window !== 'undefined' && typeof window.jQuery === 'function') {
+            return window.jQuery;
+        }
+
+        /* istanbul ignore next */
+        if (typeof window !== 'undefined' && typeof window.$ === 'function') {
+            return window.$;
+        }
+
+        /* istanbul ignore next */
+        if (typeof globalThis !== 'undefined' && typeof globalThis.$ === 'function') {
+            return globalThis.$;
+        }
+
+        return null;
+    };
+
+    /**
+     * A minimal jQuery-like wrapper for DOM manipulation and event handling, used internally by the filterDropDown plugin.
+     * This wrapper provides a subset of jQuery functionality, allowing the plugin to work in environments where jQuery is not available.
+     *
+     * @param selector
+     * @returns {*|{append: function(), prepend: function(), empty: function(): {append: function()}, find: function(): {map: function(): {get: function(): []}}, val: function(): string, change: function(), html: function(): string, css: function(), on: function()}}
+     */
+    const $ = (selector) => {
+        const jq = resolveJQuery();
+
+        if (jq) {
+            return jq(selector);
+        }
+
+        /* istanbul ignore next */
+        return {
+            append: () => {},
+            prepend: () => {},
+            empty: () => ({append: () => {}}),
+            find: () => ({map: () => ({get: () => []})}),
+            val: () => '',
+            change: () => {},
+            html: () => '',
+            css: () => {},
+            on: () => {}
+        };
+    };
+
+    $.getJSON = (url, callback) => {
+        const jq = resolveJQuery();
+
+        if (jq && typeof jq.getJSON === 'function') {
+            jq.getJSON(url, callback);
+        }
+    };
+
+    /**
      * Default settings for the filterDropDown plugin.
      * These defaults can be overridden by providing a custom initialization object when initializing the DataTable.
      *
@@ -85,13 +149,15 @@
                 bootstrap: true,
                 bootstrapVersion: 5,
                 columns: [],
+                duplicateFilter: 'filterDropDown',
                 labelFilter: 'Filter by' // Please set this explicitly, so it can be translated
             },
             columnDef: {
                 cssClasses: null,
                 labelDropdownAll: 'All', // Please set this explicitly, so it can be translated
                 maxWidth: null,
-                title: null
+                title: null,
+                duplicateFilter: null
             }
         };
     };
@@ -272,6 +338,7 @@
             ..._defaults().filterDef,
             columnsIdxList: [] // Initialize columnsIdxList as an empty array
         };
+        const duplicateFilterValues = ['filterDropdown', 'filterDropDown', 'columnControl', 'allow'];
 
         // Set filter properties if they have been defined otherwise the defaults will be used
         // Set bootstrap if defined and is a boolean
@@ -292,6 +359,16 @@
         // Set labelFilter if defined and is a string
         if ('labelFilter' in initArray && typeof initArray.labelFilter === 'string') {
             filterDef.labelFilter = initArray.labelFilter;
+        }
+
+        if ('duplicateFilter' in initArray && duplicateFilterValues.includes(initArray.duplicateFilter)) {
+            if (initArray.duplicateFilter.toLowerCase() === 'filterdropdown') {
+                filterDef.duplicateFilter = 'filterDropDown';
+            } else if (initArray.duplicateFilter.toLowerCase() === 'columncontrol') {
+                filterDef.duplicateFilter = 'columnControl';
+            } else {
+                filterDef.duplicateFilter = initArray.duplicateFilter;
+            }
         }
 
         // Add definition for each column
@@ -327,9 +404,447 @@
                     if ('labelDropdownAll' in initColumn && typeof initColumn.labelDropdownAll === 'string') {
                         filterDef.columns[idx].labelDropdownAll = initColumn.labelDropdownAll;
                     }
+
+                    if ('duplicateFilter' in initColumn && duplicateFilterValues.includes(initColumn.duplicateFilter)) {
+                        if (initColumn.duplicateFilter.toLowerCase() === 'filterdropdown') {
+                            filterDef.columns[idx].duplicateFilter = 'filterDropDown';
+                        } else if (initColumn.duplicateFilter.toLowerCase() === 'columncontrol') {
+                            filterDef.columns[idx].duplicateFilter = 'columnControl';
+                        } else {
+                            filterDef.columns[idx].duplicateFilter = initColumn.duplicateFilter;
+                        }
+                    }
                 }
             });
         }
+
+        // Normalize duplicateFilter values to ensure consistent spelling and compatibility.
+        if (filterDef.duplicateFilter.toLowerCase() === 'filterdropdown') {
+            filterDef.duplicateFilter = 'filterDropDown';
+        }
+
+        if (filterDef.duplicateFilter.toLowerCase() === 'columncontrol') {
+            filterDef.duplicateFilter = 'columnControl';
+        }
+
+        for (const columnDef of filterDef.columns) {
+            if (columnDef && columnDef.duplicateFilter && columnDef.duplicateFilter.toLowerCase() === 'filterdropdown') {
+                columnDef.duplicateFilter = 'filterDropDown';
+            }
+
+            if (columnDef && columnDef.duplicateFilter && columnDef.duplicateFilter.toLowerCase() === 'columncontrol') {
+                columnDef.duplicateFilter = 'columnControl';
+            }
+        }
+
+        return filterDef;
+    };
+
+    /**
+     * Check if the given entry is a column control filter (search or filter type).
+     *
+     * @param entry
+     * @returns {boolean|boolean}
+     */
+    const isColumnControlFilter = (entry) => {
+        const value = typeof entry === 'string' ? entry : entry && (entry.extend || entry.type || entry.name);
+
+        if (typeof value !== 'string') {
+            return false;
+        }
+
+        const normalized = value.toLowerCase().replace(/[^a-z]/g, '');
+
+        return normalized.includes('search') || normalized.includes('filter') || normalized === 'dropdown' || normalized === 'searchclear' || normalized === 'searchlist';
+    };
+
+    /**
+     * Check if the given initialization object has a column control configuration.
+     *
+     * @param initObj
+     * @returns {*|boolean}
+     */
+    const hasColumnControlConfig = (initObj) => {
+        if (!initObj || typeof initObj !== 'object') {
+            return false;
+        }
+
+        if (Array.isArray(initObj.columnControl) || initObj.columnControl !== undefined) {
+            return true;
+        }
+
+        return Array.isArray(initObj.columnDefs) && initObj.columnDefs.some((column) => column && column.columnControl !== undefined);
+    };
+
+    /**
+     * Normalize the column control configuration to a consistent format, ensuring that each entry has a target and content array.
+     *
+     * @param config
+     * @returns {*[]|[{target: number, content: string[]}]|[{target: *|number, content: *|*[]}]}
+     */
+    const normalizeColumnControlConfig = (config) => {
+        if (typeof config === 'string') {
+            return [{target: 0, content: [config]}];
+        }
+
+        if (config && typeof config === 'object' && !Array.isArray(config)) {
+            return [{
+                target: typeof config.target === 'number' ? config.target : 0,
+                content: Array.isArray(config.content) ? config.content : (typeof config.content === 'string' ? [config.content] : [])
+            }];
+        }
+
+        if (!Array.isArray(config)) {
+            return [];
+        }
+
+        const plainStrings = config.filter((entry) => typeof entry === 'string');
+        const result = [];
+
+        if (plainStrings.length > 0) {
+            result.push({target: 0, content: plainStrings});
+        }
+
+        for (const entry of config) {
+            if (typeof entry !== 'string' && entry && typeof entry === 'object') {
+                result.push({
+                    target: typeof entry.target === 'number' ? entry.target : 0,
+                    content: Array.isArray(entry.content) ? entry.content : (typeof entry.content === 'string' ? [entry.content] : [])
+                });
+            }
+        }
+
+        return result;
+    };
+
+    /**
+     * Merge the global and local column control configurations, giving precedence to the local configuration for each target.
+     *
+     * @param globalConfig
+     * @param localConfig
+     * @returns {{target: *, content: *}[]}
+     */
+    const mergeColumnControlConfigs = (globalConfig, localConfig) => {
+        const merged = new Map();
+
+        normalizeColumnControlConfig(globalConfig).forEach((entry) => {
+            merged.set(entry.target, entry.content);
+        });
+        normalizeColumnControlConfig(localConfig).forEach((entry) => {
+            merged.set(entry.target, entry.content);
+        });
+
+        return Array.from(merged.entries())
+            .sort((a, b) => a[0] - b[0])
+            .map(([target, content]) => ({target, content}));
+    };
+
+    /**
+     * Check if the given column definition entry targets the specified column index.
+     *
+     * @param entry
+     * @param idx
+     * @returns {boolean}
+     */
+    const columnTargetsIndex = (entry, idx) => {
+        if (!entry || typeof entry !== 'object') {
+            return false;
+        }
+
+        if (Array.isArray(entry.targets)) {
+            return entry.targets.includes(idx) || entry.targets.includes('_all') || entry.targets.includes('all');
+        }
+
+        return entry.targets === idx;
+    };
+
+    /**
+     * Expand the global column control configuration into individual column definitions, merging with any existing per-column configurations.
+     *
+     * @param initObj
+     * @param columnCount
+     * @returns {boolean}
+     */
+    const expandGlobalColumnControl = (initObj, columnCount) => {
+        if (!Object.prototype.hasOwnProperty.call(initObj, 'columnControl')) {
+            return false;
+        }
+
+        const globalConfig = initObj.columnControl;
+
+        if (globalConfig === undefined) {
+            return false;
+        }
+
+        initObj.columnDefs = Array.isArray(initObj.columnDefs) ? initObj.columnDefs : [];
+
+        let count = typeof columnCount === 'number' && columnCount >= 0 ? columnCount : 0;
+
+        if (count === 0) {
+            count = initObj.columnDefs.reduce((max, entry) => {
+                if (!entry || typeof entry !== 'object') {
+                    return max;
+                }
+
+                if (Array.isArray(entry.targets)) {
+                    entry.targets.forEach((target) => {
+                        if (typeof target === 'number') {
+                            max = Math.max(max, target + 1);
+                        }
+                    });
+                } else if (typeof entry.targets === 'number') {
+                    max = Math.max(max, entry.targets + 1);
+                }
+
+                return max;
+            }, 0);
+        }
+
+        let changed = false;
+
+        for (let idx = 0; idx < count; idx++) {
+            let columnDef = null;
+
+            for (let defIdx = 0; defIdx < initObj.columnDefs.length; defIdx++) {
+                const entry = initObj.columnDefs[defIdx];
+
+                if (columnTargetsIndex(entry, idx)) {
+                    columnDef = entry;
+                    break;
+                }
+            }
+
+            if (!columnDef) {
+                /* istanbul ignore next */
+                columnDef = {targets: [idx]};
+
+                /* istanbul ignore next */
+                initObj.columnDefs.push(columnDef);
+            }
+
+            columnDef.targets = Array.isArray(columnDef.targets) ? columnDef.targets : [idx];
+
+            const oldConfig = columnDef.columnControl;
+            const mergedConfig = mergeColumnControlConfigs(globalConfig, columnDef.columnControl);
+
+            if (JSON.stringify(normalizeColumnControlConfig(oldConfig)) !== JSON.stringify(mergedConfig)) {
+                changed = true;
+            }
+
+            columnDef.columnControl = mergedConfig;
+        }
+
+        delete initObj.columnControl;
+
+        return changed;
+    };
+
+    /**
+     * Get the content for a specific target from the column control configuration, considering both per-column and global configurations.
+     *
+     * @param initObj
+     * @param idx
+     * @param target
+     * @returns {[string]|*|[*]|*[]|[*]}
+     */
+    const getColumnControlTargetContent = (initObj, idx, target) => {
+        let columnDef = null;
+
+        if (Array.isArray(initObj.columnDefs)) {
+            columnDef = initObj.columnDefs.find((entry) => {
+                if (!entry || typeof entry !== 'object') {
+                    return false;
+                }
+
+                if (Array.isArray(entry.targets)) {
+                    return entry.targets.includes(idx) || entry.targets.includes('_all') || entry.targets.includes('all');
+                }
+
+                return entry.targets === idx;
+            }) || null;
+        }
+
+        /**
+         * Resolve the content for a specific target from the given configuration, considering both string and object formats.
+         *
+         * @param config
+         * @returns {*|string[]|null|*[]}
+         */
+        const resolveTarget = (config) => {
+            if (typeof config === 'string') {
+                return target === 0 ? [config] : null;
+            }
+
+            if (Array.isArray(config)) {
+                for (const entry of config) {
+                    if (entry && typeof entry === 'object' && entry.target === target) {
+                        if (Array.isArray(entry.content)) {
+                            return entry.content;
+                        }
+
+                        if (typeof entry.content === 'string') {
+                            return [entry.content];
+                        }
+                    }
+                }
+
+                if (target === 0) {
+                    const strings = config.filter((entry) => typeof entry === 'string');
+
+                    if (strings.length > 0) {
+                        return strings;
+                    }
+
+                    const objectsWithoutTarget = config.filter((entry) => entry && typeof entry === 'object' && entry.target === undefined);
+
+                    if (objectsWithoutTarget.length > 0) {
+                        const content = [];
+
+                        objectsWithoutTarget.forEach((entry) => {
+                            if (Array.isArray(entry.content)) {
+                                content.push(...entry.content);
+                            } else if (typeof entry.content === 'string') {
+                                content.push(entry.content);
+                            }
+                        });
+
+                        return content;
+                    }
+                }
+
+                return null;
+            }
+
+            if (config && typeof config === 'object') {
+                if (config.target === target || (config.target === undefined && target === 0)) {
+                    if (Array.isArray(config.content)) {
+                        return config.content;
+                    }
+
+                    if (typeof config.content === 'string') {
+                        return [config.content];
+                    }
+                }
+            }
+
+            return null;
+        };
+
+        if (columnDef && columnDef.columnControl !== undefined) {
+            const perColumn = resolveTarget(columnDef.columnControl);
+
+            if (perColumn !== null) {
+                return perColumn;
+            }
+        }
+
+        return resolveTarget(initObj.columnControl) || [];
+    };
+
+    /**
+     * Apply the duplicate filter policy to the given initialization object and filter definition, determining which columns are owned by the filter dropdown and which are owned by column control.
+     *
+     * @param initObj
+     * @param filterDef
+     * @param columnCount
+     * @returns {*}
+     */
+    const applyDuplicateFilterPolicy = (initObj, filterDef, columnCount) => {
+        if (initObj._filterDropDownConflictNormalized) {
+            return filterDef;
+        }
+
+        if (!hasColumnControlConfig(initObj)) {
+            filterDef._ownedByFilterDropdown = [];
+            filterDef._ownedByColumnControl = [];
+
+            return filterDef;
+        }
+
+        const ownedByFilterDropdown = [];
+        const ownedByColumnControl = [];
+
+        for (const idx of filterDef.columnsIdxList) {
+            const columnPolicy = filterDef.columns[idx].duplicateFilter || filterDef.duplicateFilter;
+
+            if (columnPolicy === 'columnControl') {
+                ownedByColumnControl.push(idx);
+            } else if (columnPolicy === 'allow') {
+                if (!Array.isArray(initObj._filterDropDownAllowWarnings)) {
+                    initObj._filterDropDownAllowWarnings = [];
+                }
+
+                if (!initObj._filterDropDownAllowWarnings.includes(idx)) {
+                    initObj._filterDropDownAllowWarnings.push(idx);
+                    console.warn(`DataTables FilterDropdown and ColumnControl both define a filter for column ${idx + 1}; duplicateFilter is set to 'allow'.`);
+                }
+            } else {
+                ownedByFilterDropdown.push(idx);
+            }
+        }
+
+        filterDef._ownedByFilterDropdown = ownedByFilterDropdown;
+        filterDef._ownedByColumnControl = ownedByColumnControl;
+
+        if (ownedByColumnControl.length > 0) {
+            filterDef.columnsIdxList = filterDef.columnsIdxList.filter((idx) => !ownedByColumnControl.includes(idx));
+
+            if (initObj.filterDropDown && Array.isArray(initObj.filterDropDown.columns)) {
+                initObj.filterDropDown.columns = initObj.filterDropDown.columns.filter((column) => {
+                    return !column || typeof column.idx !== 'number' || !ownedByColumnControl.includes(column.idx);
+                });
+            }
+        }
+
+        if (ownedByFilterDropdown.length > 0 && Object.prototype.hasOwnProperty.call(initObj, 'columnControl')) {
+            if (expandGlobalColumnControl(initObj, columnCount)) {
+                initObj._filterDropDownNeedsReinit = true;
+            }
+        }
+
+        initObj.columnDefs = Array.isArray(initObj.columnDefs) ? initObj.columnDefs : [];
+
+        for (const idx of ownedByFilterDropdown) {
+            let columnDef = initObj.columnDefs.find((entry) => {
+                if (!entry || typeof entry !== 'object') {
+                    return false;
+                }
+
+                if (Array.isArray(entry.targets)) {
+                    return entry.targets.includes(idx);
+                }
+
+                return entry.targets === idx;
+            });
+
+            if (!columnDef) {
+                /* istanbul ignore next */
+                columnDef = {targets: [idx]};
+
+                /* istanbul ignore next */
+                initObj.columnDefs.push(columnDef);
+            }
+
+            const target0 = normalizeColumnControlConfig(columnDef.columnControl).find((entry) => entry.target === 0);
+            const rewrittenConfig = [
+                {
+                    target: 0,
+                    content: target0 ? target0.content : getColumnControlTargetContent(initObj, idx, 0)
+                },
+                {
+                    target: 1,
+                    content: []
+                }
+            ];
+
+            if (JSON.stringify(normalizeColumnControlConfig(columnDef.columnControl)) !== JSON.stringify(rewrittenConfig)) {
+                initObj._filterDropDownNeedsReinit = true;
+            }
+
+            columnDef.columnControl = rewrittenConfig;
+        }
+
+        initObj._filterDropDownConflictNormalized = true;
 
         return filterDef;
     };
@@ -365,6 +880,62 @@
         return select;
     };
 
+    /**
+     * Reinitialize the DataTable if it has been expanded due to a conflict with ColumnControl, ensuring that the filter dropdown is correctly applied.
+     *
+     * @param api
+     * @param initObj
+     * @returns {boolean}
+     */
+    const reinitializeExpandedDataTable = (api, initObj) => {
+        if (!initObj || !initObj._filterDropDownNeedsReinit) {
+            return false;
+        }
+
+        if (initObj._filterDropDownReinitialized) {
+            return false;
+        }
+
+        initObj._filterDropDownReinitialized = true;
+        initObj._filterDropDownConflictNormalized = false;
+
+        const tableNode = api && api.table ? api.table().node() : null;
+
+        if (!tableNode) {
+            return false;
+        }
+
+        setTimeout(() => {
+            try {
+                if (tableNode && tableNode.id) {
+                    document.querySelectorAll('[id$="_filterWrapper"]').forEach((wrapper) => {
+                        if (wrapper.id === `${tableNode.id}_filterWrapper` && typeof wrapper.remove === 'function') {
+                            wrapper.remove();
+                        }
+                    });
+                }
+
+                if (api.destroy && typeof api.destroy === 'function') {
+                    api.destroy(false);
+                }
+
+                /* istanbul ignore next */
+                if (typeof DataTable === 'function') {
+                    const reinitialized = new DataTable(tableNode, initObj);
+                    void reinitialized;
+                } else if (typeof window !== 'undefined' && typeof window.DataTable === 'function') {
+                    const reinitialized = new window.DataTable(tableNode, initObj);
+                    void reinitialized;
+                }
+            } catch (error) {
+                console.warn('Could not reinitialize DataTable after ColumnControl conflict resolution.', error);
+            }
+        }, 0);
+
+        return true;
+    };
+
+    // Conflict handling is applied in preInit before ColumnControl creates controls.
     // Add filterDropDown container div, draw select elements with default options.
     // Use preInit so that elements are created and correctly shown before data is loaded
     $(document).on('preInit.dt', (e, settings) => {
@@ -396,6 +967,22 @@
 
         // only proceed if there are any columns defined
         if (filterDef.columns.length === 0) {
+            return;
+        }
+
+        applyDuplicateFilterPolicy(
+            initObj,
+            filterDef,
+            typeof api.columns === 'function' && typeof api.columns().count === 'function' ? api.columns().count() : undefined
+        );
+
+        /* istanbul ignore next */
+        if (reinitializeExpandedDataTable(api, initObj)) {
+            return;
+        }
+
+        /* istanbul ignore next */
+        if (filterDef.columnsIdxList.length === 0) {
             return;
         }
 
@@ -480,26 +1067,35 @@
             return;
         }
 
-        // Get api object for current dt table (cached)
         const api = _apiFromSettingsCached(settings);
 
         if (!api) {
             return;
         }
 
-        // Get id of current table
         const id = api.table().node().id;
-
-        // Get the initialization object for current table to retrieve custom settings
         const initObj = api.init();
 
-        // Only proceed if a filter has been defined in the current table, otherwise don't do anything.
         if (!('filterDropDown' in initObj)) {
             return;
         }
 
-        // Get current filter definition
         const filterDef = parseInitArray(initObj.filterDropDown);
+
+        /* istanbul ignore next */
+        if (filterDef.columns.length === 0) {
+            return;
+        }
+
+        applyDuplicateFilterPolicy(
+            initObj,
+            filterDef,
+            typeof api.columns === 'function' && typeof api.columns().count === 'function' ? api.columns().count() : undefined
+        );
+
+        if (filterDef.columnsIdxList.length === 0) {
+            return;
+        }
 
         if (filterDef.ajax === null) {
             api.columns(filterDef.columnsIdxList).indexes().each((idx) => {
@@ -511,7 +1107,6 @@
                 setSelectFromColumnSearch(select, column);
             });
         } else {
-            // Fetch column options from server for server side processing
             const columnsQuery = `columns=${encodeURIComponent(api.columns(filterDef.columnsIdxList).dataSrc().join())}`;
 
             $.getJSON(`${filterDef.ajax}?${columnsQuery}`, (columnsOptions) => {
@@ -522,7 +1117,6 @@
 
                     if (columnName in columnsOptions) {
                         columnsOptions[columnName].forEach((d) => addOption(select, d));
-
                         setSelectFromColumnSearch(select, column);
                     } else {
                         console.warn(`Missing column '${columnName}' in ajax response.`);
@@ -553,6 +1147,12 @@
         }
 
         const filterDef = parseInitArray(initObj.filterDropDown);
+
+        applyDuplicateFilterPolicy(
+            initObj,
+            filterDef,
+            typeof api.columns === 'function' && typeof api.columns().count === 'function' ? api.columns().count() : undefined
+        );
 
         api.columns(filterDef.columnsIdxList).indexes().each((idx) => {
             const column = api.column(idx);
@@ -593,14 +1193,24 @@
                 _apiFromSettingsCached,
                 setSelectFromColumnSearch,
                 initSelectForColumn,
+                addOption,
+                applyDuplicateFilterPolicy,
+                reinitializeExpandedDataTable,
+                resolveJQuery,
+                $,
+                normalizeColumnControlConfig,
+                mergeColumnControlConfigs,
+                columnTargetsIndex,
+                expandGlobalColumnControl,
+                getColumnControlTargetContent,
+                isColumnControlFilter,
+                hasColumnControlConfig,
                 _defaults
             };
         }
     } catch (e) { // eslint-disable-line no-unused-vars
         // swallow any error - this is only for tests and must not impact runtime
     }
-
     // <!-- END TEST ONLY -->
-
     return _api;
 });

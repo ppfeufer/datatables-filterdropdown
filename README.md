@@ -25,6 +25,12 @@ ______________________________________________________________________
       - [Examples](#examples)
     - [Error Handling](#error-handling)
 - [Configuration Options](#configuration-options)
+- [ColumnControl Conflicts](#columncontrol-conflicts)
+  - [Ownership Policies](#ownership-policies)
+  - [Table-Level Configuration](#table-level-configuration)
+  - [Per-Column Overrides](#per-column-overrides)
+  - [Global ColumnControl Configuration](#global-columncontrol-configuration)
+  - [Reinitialization](#reinitialization)
 - [Supported Library Versions](#supported-library-versions)
 - [Frequently Asked Questions](#frequently-asked-questions)
   - [I have a column with HTML-styled data, and the option list of its dropdown still contains parts of the HTML. How do I filter by the plain value only?](#i-have-a-column-with-html-styled-data-and-the-option-list-of-its-dropdown-still-contains-parts-of-the-html-how-do-i-filter-by-the-plain-value-only)
@@ -175,16 +181,221 @@ All configuration options must be set in the `filterDropDown` section of the ini
 
 | Option                     | Type   | Mandatory           | Default                                             | Description                                                                                                                                                                |
 | -------------------------- | ------ | ------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| duplicateFilter            | string | No                  | `"filterDropDown"`                                  | Ownership policy for columns that also define a ColumnControl filter: `filterDropDown`, `columnControl`, or `allow`.                                                       |
 | bootstrap                  | bool   | No                  | `true`                                              | Set to `false` if you don't use Bootstrap and don't want the Bootstrap related classed to be added.                                                                        |
 | bootstrapVersion           | int    | No                  | `5`                                                 | Set the Bootstrap version for rendering. Currently only Bootstrap 5 is supported.                                                                                          |
 | labelFilter                | string | No, but recommended | `"Filter by"`                                       | Text displayed at the beginning of the filter row. This option can be useful if the label should be shown in other languages.                                              |
 | ajax                       | string | No                  | `null`                                              | URL to server endpoint for server-side processing. Enabled by providing a value.                                                                                           |
 | columns                    | array  | Yes                 |                                                     | Array of definitions, one for each column that gets a filter element.                                                                                                      |
+| columns[].duplicateFilter  | string | No                  | Inherits table policy                               | Per-column override for `filterDropDown.duplicateFilter`.                                                                                                                  |
 | columns[].cssClasses       | string | No                  | `null`                                              | CSS classes to be added to the select elements wrapper div for the respective column.                                                                                      |
 | columns[].idx              | number | Yes                 |                                                     | Index of selected column, starting at 0 for the first column. Same as indices used in DataTables config array.                                                             |
 | columns[].labelDropdownAll | string | No, but recommended | `"All"`                                             | Text displayed for the "All" option in the dropdown.                                                                                                                       |
 | columns[].maxWidth         | string | No                  | `null`                                              | CSS value to assigned to max-width. Use `"null"` to turn off automatic max-width or specify a custom width, e.g. `"5em"`.                                                  |
 | columns[].title            | string | No                  | The header text of the column you want to filter by | Filter dropdown label for the respective column. This is useful if you want to filter by the contents of an invisible column that usually would not have any header label. |
+
+## ColumnControl Conflicts<a name="columncontrol-conflicts"></a>
+
+If a column is configured in both `filterDropDown.columns` and DataTables ColumnControl,
+the plugin resolves the duplicate filter before ColumnControl creates its controls.
+By default, FilterDropdown owns overlapping columns.
+
+Because it makes no sense to have two different filter controls for the same column, a
+conflict resolution policy can be set to determine, which control owns the column. The
+other control will be removed for that column.
+
+### Ownership Policies<a name="ownership-policies"></a>
+
+Set `duplicateFilter` on `filterDropDown` to choose the table-level policy:
+
+- `"filterDropDown"` (default): FilterDropdown owns overlapping columns. The
+  ColumnControl search/filter control at target `1` is removed for those columns.
+- `"columnControl"`: ColumnControl owns overlapping columns. The affected columns
+  are removed from `filterDropDown.columns`, so FilterDropdown does not create
+  dropdown controls for them.
+- `"allow"`: Both controls remain active for overlapping columns. A warning is
+  written to the browser console to indicate that duplicates are intentionally
+  allowed.
+
+### Table-Level Configuration<a name="table-level-configuration"></a>
+
+Use this configuration when every overlapping column should follow the same policy:
+
+```javascript
+new DataTable('#example', {
+    columnControl: [
+        {
+            target: 0,
+            content: ['order']
+        },
+        {
+            target: 1,
+            content: ['search']
+        }
+    ],
+    filterDropDown: {
+        duplicateFilter: 'filterDropDown',
+        columns: [
+            {
+                idx: 0
+            },
+            {
+                idx: 1
+            }
+        ]
+    }
+});
+```
+
+In this example, columns `0` and `1` keep their target `0` ColumnControl content,
+but their target `1` search controls are removed because FilterDropdown owns
+those columns.
+
+### Per-Column Overrides<a name="per-column-overrides"></a>
+
+Use `columns[].duplicateFilter` to override the table-level policy for one column:
+
+```javascript
+new DataTable('#example', {
+    columnControl: [
+        {
+            target: 0,
+            content: ['order']
+        },
+        {
+            target: 1,
+            content: ['search']
+        }
+    ],
+    filterDropDown: {
+        duplicateFilter: 'filterDropDown',
+        columns: [
+            {
+                idx: 0
+            },
+            {
+                idx: 1,
+                duplicateFilter: 'columnControl'
+            },
+            {
+                idx: 2,
+                duplicateFilter: 'allow'
+            }
+        ]
+    }
+});
+```
+
+The result is:
+
+- Column `0`: FilterDropdown owns the overlap and target `1` is removed.
+- Column `1`: ColumnControl owns the overlap and FilterDropdown is removed.
+- Column `2`: Both controls remain enabled, and a duplicate-filter warning is logged.
+
+A per-column value takes precedence over the table-level `duplicateFilter` value.
+
+### Global ColumnControl Configuration<a name="global-columncontrol-configuration"></a>
+
+ColumnControl's `target` values are positions in the ColumnControl UI, not DataTable
+column indices. Target `0` is normally used for sorting controls and target `1` is
+normally used for search/filter controls.
+
+If `columnControl` is declared once at the top level of the DataTable configuration,
+FilterDropdown expands that global configuration into `columnDefs` entries for every
+DataTable column. Existing per-column `columnDefs[].columnControl` values are merged
+with the global configuration, with the per-column value taking precedence for a
+matching target.
+
+For example, this global configuration:
+
+```javascript
+new DataTable('#example', {
+    columnControl: [
+        {
+            target: 0,
+            content: ['order']
+        },
+        {
+            target: 1,
+            content: ['search']
+        }
+    ],
+    filterDropDown: {
+        duplicateFilter: 'filterDropDown',
+        columns: [
+            {
+                idx: 0
+            },
+            {
+                idx: 1
+            }
+        ]
+    }
+});
+```
+
+is expanded into per-column configuration before conflict resolution. Owned columns
+then receive target `1` with an empty `content` array instead of `['search']`:
+
+```javascript
+new DataTable('#example', {
+    columnDefs: [
+        {
+            targets: [0],
+            columnControl: [
+                {
+                    target: 0,
+                    content: ['order']
+                },
+                {
+                    target: 1,
+                    content: []
+                }
+            ]
+        },
+        {
+            targets: [1],
+            columnControl: [
+                {
+                    target: 0,
+                    content: ['order']
+                },
+                {
+                    target: 1,
+                    content: []
+                }
+            ]
+        }
+    ],
+    filterDropDown: {
+        duplicateFilter: 'filterDropDown',
+        columns: [
+            {
+                idx: 0
+            },
+            {
+                idx: 1
+            }
+        ]
+    }
+});
+```
+
+The global `columnControl` property is removed after expansion because the resulting
+configuration has been moved to `columnDefs`.
+
+### Reinitialization<a name="reinitialization"></a>
+
+FilterDropdown reinitializes the DataTable only when the conflict resolution changes the
+configuration, such as by moving a global ColumnControl configuration into
+`columnDefs` or replacing target `1` content for FilterDropdown-owned columns.
+
+No reinitialization is needed when:
+
+- There is no overlapping FilterDropdown/ColumnControl configuration.
+- A column is owned by ColumnControl and only removed from FilterDropdown.
+- The policy is `allow`.
+- The relevant configuration has already been rewritten.
 
 ## Supported Library Versions<a name="supported-library-versions"></a>
 

@@ -51,6 +51,9 @@ Section Order:
 ### Added
 
 - Load guard to prevent the extension from being loaded multiple times
+- `columnControl` conflict resolution, see
+  [README](https://github.com/ppfeufer/datatables-filterdropdown/blob/master/README.md#columncontrol-conflicts)
+  for details
 
 ### Miscellaneous
 

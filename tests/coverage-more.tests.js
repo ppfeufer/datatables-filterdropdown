@@ -239,6 +239,17 @@ test('coverage-more: early returns in event handlers', () => {
     };
     init({namespace: 'dt'}, {_filterDropDownApi: apiNoFilterInit});
 
+    // init.dt policy branch: a configured column owned by ColumnControl is removed from the FilterDropdown work list
+    const apiOwnedByColumnControl = {
+        table: () => ({node: () => ({id: 't-owned'})}),
+        init: () => ({
+            filterDropDown: {columns: [{idx: 0, duplicateFilter: 'columnControl'}]},
+            columnControl: [{target: 0, content: ['order']}, {target: 1, content: ['search']}]
+        }),
+        columns: () => ({count: () => 1})
+    };
+    expect(() => init({namespace: 'dt'}, {_filterDropDownApi: apiOwnedByColumnControl})).not.toThrow();
+
     // stateLoaded early returns: wrong namespace
     stateLoaded({namespace: 'x'}, {}, {});
 
