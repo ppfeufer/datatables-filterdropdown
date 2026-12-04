@@ -434,27 +434,35 @@
 
             // Adding the select element for current column to container
             const selectId = `${id}_filterSelect${colIndex}`;
+            const selectClass = `${id}_filterSelect`;
 
             // Adding additional CSS classes to the select element if defined in the column definition
-            const additionalCssClasses = filterDef.columns[colIndex].cssClasses ? ` ${filterDef.columns[colIndex].cssClasses}` : '';
+            const additionalFilterClasses = filterDef.columns[colIndex].cssClasses ? ` ${filterDef.columns[colIndex].cssClasses}` : '';
+            const filterClasses = `col-filter${additionalFilterClasses}`;
 
             // Set markup for select element with label, the label is needed to make
             // clear which column is filtered and also to make the filter accessible
             // for screen readers, the select element will be initialized with default
             // option and options will be added after filtering the table
-            let selectMarkup = `<div class="col-filter${additionalCssClasses}"><label for="${selectId}">${colName}</label><select id="${selectId}" class="${id}_filterSelect"></select></div>`;
+            let labelMarkup = `<label for="${selectId}">${colName}</label>`;
+            let selectMarkup = `<select id="${selectId}" class="${selectClass}"></select>`;
+            let selectWrapperMarkup = `<div class="${filterClasses}">${labelMarkup}${selectMarkup}</div>`;
 
             if (filterDef.bootstrap) {
                 // Bootstrap 5 markup for select element with label
-                selectMarkup = `<div class="col-auto col-filter${additionalCssClasses}"><label for="${selectId}" class="form-label">${colName}</label><select id="${selectId}" class="form-select form-select-sm w-auto ${id}_filterSelect"></select></div>`;
+                labelMarkup = `<label for="${selectId}" class="form-label">${colName}</label>`;
+                selectMarkup = `<select id="${selectId}" class="form-select form-select-sm w-auto ${selectClass}"></select>`;
+                selectWrapperMarkup = `<div class="col-auto ${filterClasses}">${labelMarkup}${selectMarkup}</div>`;
 
                 // Override for a potentially different Bootstrap version in the future
                 // if (filterDef.bootstrapVersion === 5) {
-                //     selectMarkup = `<div class="col-auto col-filter${additionalCssClasses}"><label for="${selectId}" class="form-label">${colName}</label><select id="${selectId}" class="form-select form-select-sm w-auto ${id}_filterSelect"></select></div>`;
+                //     labelMarkup = `<label for="${selectId}" class="form-label">${colName}</label>`;
+                //     selectMarkup = `<select id="${selectId}" class="form-select form-select-sm w-auto ${selectClass}"></select>`;
+                //     selectWrapperMarkup = `<div class="col-auto ${filterClasses}">${labelMarkup}${selectMarkup}</div>`;
                 // }
             }
 
-            $(`#${filterWrapperId}`).append(selectMarkup);
+            $(`#${filterWrapperId}`).append(selectWrapperMarkup);
 
             // Initializing select for current column and applying event to react to changes
             const select = $(`#${selectId}`).empty().append(`<option value="">${filterDef.columns[colIndex].labelDropdownAll}</option>`);

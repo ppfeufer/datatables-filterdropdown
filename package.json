@@ -35,11 +35,11 @@
         "terser": "^5.51.2"
     },
     "scripts": {
+        "build": "node src/scripts/build.js && npm run minify",
         "copy:js": "mkdir -p dist && cp src/datatables-filterdropdown.js dist/datatables-filterdropdown.js",
         "copy:sources": "npm run copy:js",
-        "build": "node src/scripts/build.js && npm run minify",
+        "coverage": "jest --config jest.config.js",
         "lint": "eslint --config eslint.config.js --ext .js --ignore-pattern '**/*.min.js' --ignore-pattern 'dist/**' --ignore-pattern '__tests__/**' --debug",
-        "minify": "terser dist/datatables-filterdropdown.js -o dist/datatables-filterdropdown.min.js --source-map \"base='dist/',url='datatables-filterdropdown.min.js.map'\" --compress reduce_vars=false --mangle --format quote_style=1",
-        "test": "jest --config jest.config.js"
+        "minify": "terser dist/datatables-filterdropdown.js -o dist/datatables-filterdropdown.min.js --source-map \"base='dist/',url='datatables-filterdropdown.min.js.map'\" --compress reduce_vars=false --mangle --format quote_style=1"
     }
 }
