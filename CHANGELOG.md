@@ -52,6 +52,10 @@ Section Order:
 
 - Load guard to prevent the extension from being loaded multiple times
 
+### Miscellaneous
+
+- Some minor code improvements
+
 ## [0.0.6] - 2026-09-24
 
 ### Fixed

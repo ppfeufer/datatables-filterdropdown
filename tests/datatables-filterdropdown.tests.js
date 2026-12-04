@@ -436,6 +436,115 @@ test('change handler applies regex search and calls draw on column', () => {
     }
 });
 
+test('preInit renders filter wrapper with custom css class when configured', () => {
+    global.window = global;
+
+    delete require.cache[require.resolve(testedFile)];
+    require(testedFile);
+
+    const container = document.createElement('div');
+    const settings = {};
+    let appendedMarkup = '';
+
+    const original$ = global.$;
+    const wrapped$ = (sel) => {
+        const api = original$(sel);
+
+        if (sel === '#testcss_filterWrapper') {
+            const originalAppend = api.append;
+
+            api.append = (html) => {
+                appendedMarkup += html;
+                return originalAppend(html);
+            };
+        }
+
+        return api;
+    };
+
+    wrapped$.getJSON = original$.getJSON;
+    global.$ = global.jQuery = wrapped$;
+
+    settings._filterDropDownApi = {
+        table: () => ({node: () => ({id: 'testcss'}), container: () => container}),
+        init: () => ({
+            filterDropDown: {
+                columns: [{idx: 0, title: 'Col', cssClasses: 'my-custom-class'}]
+            }
+        }),
+        columns: (idxList) => ({indexes: () => ({each: (cb) => idxList.forEach(cb)})}),
+        column: (i) => ({
+            index: () => i,
+            header: () => {
+                const h = document.createElement('div');
+                h.innerHTML = 'Header';
+                return h;
+            }
+        })
+    };
+
+    global.$(document).trigger('preInit.dt', {namespace: 'dt'}, settings);
+
+    global.$ = global.jQuery = original$;
+
+    expect(appendedMarkup).toContain('col-filter my-custom-class');
+});
+
+test('preInit renders filter wrapper without custom css class when cssClasses is not a string', () => {
+    global.window = global;
+
+    delete require.cache[require.resolve(testedFile)];
+    require(testedFile);
+
+    const container = document.createElement('div');
+    const settings = {};
+    let appendedMarkup = '';
+
+    const original$ = global.$;
+    const wrapped$ = (sel) => {
+        const api = original$(sel);
+
+        if (sel === '#testcssinvalid_filterWrapper') {
+            const originalAppend = api.append;
+
+            api.append = (html) => {
+                appendedMarkup += html;
+                return originalAppend(html);
+            };
+        }
+
+        return api;
+    };
+
+    wrapped$.getJSON = original$.getJSON;
+    global.$ = global.jQuery = wrapped$;
+
+    settings._filterDropDownApi = {
+        table: () => ({node: () => ({id: 'testcssinvalid'}), container: () => container}),
+        init: () => ({
+            filterDropDown: {
+                columns: [{idx: 0, title: 'Col', cssClasses: {bad: 'value'}}]
+            }
+        }),
+        columns: (idxList) => ({indexes: () => ({each: (cb) => idxList.forEach(cb)})}),
+        column: (i) => ({
+            index: () => i,
+            header: () => {
+                const h = document.createElement('div');
+                h.innerHTML = 'Header';
+                return h;
+            }
+        })
+    };
+
+    global.$(document).trigger('preInit.dt', {namespace: 'dt'}, settings);
+
+    global.$ = global.jQuery = original$;
+
+    expect(appendedMarkup).toContain('col-filter');
+    expect(appendedMarkup).not.toContain('my-custom-class');
+});
+
 test('register returns true and version is stable across calls', () => {
     global.window = global;
 

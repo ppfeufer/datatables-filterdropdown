@@ -1,3 +1,8 @@
+.PHONY: coverage
+coverage:
+	@echo "Running tests with coverage …"
+	@npm run coverage
+
 .PHONY: lint-js
 lint-js:
 	@echo "Linting JavaScript files …"
