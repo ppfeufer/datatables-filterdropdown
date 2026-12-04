@@ -23,16 +23,16 @@
     "type": "module",
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@stylistic/eslint-plugin": "^5.10.0",
-        "eslint": "^10.14.0",
+        "@stylistic/eslint-plugin": "^6.0.1",
+        "eslint": "^10.16.0",
         "ev-emitter": "^2.1.2",
         "get-size": "^3.0.0",
         "globals": "^17.14.0",
         "jest": "^30.5.2",
-        "jquery": "^4.0.0",
+        "jquery": "^4.1.0",
         "jquery-bridget": "^3.0.1",
         "outlayer": "^2.1.1",
-        "terser": "^5.51.2"
+        "terser": "^5.51.4"
     },
     "scripts": {
         "build": "node src/scripts/build.js && npm run minify",
