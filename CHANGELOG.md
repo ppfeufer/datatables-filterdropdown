@@ -54,6 +54,11 @@ Section Order:
 - `columnControl` conflict resolution, see
   [README](https://github.com/ppfeufer/datatables-filterdropdown/blob/master/README.md#columncontrol-conflicts)
   for details
+- A warning to the browser console when server-side rendering is active and
+  FilterDropDown and ColumnControl define a filter for the same column with
+  `duplicateFilter: 'allow'`, as this will not work with server-side processing, and
+  the warning will suggest to set the `duplicateFilter` property to `'filterDropDown'`
+  or `'columnControl'` for this column
 
 ### Miscellaneous
 

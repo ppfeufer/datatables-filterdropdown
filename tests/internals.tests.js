@@ -772,6 +772,21 @@ test('internals: broad resolver expansion policy reinit branches', () => {
     expect(warning).toHaveBeenCalledTimes(1);
     warning.mockRestore();
 
+    const serverSideWarningInit = {
+        serverSide: true,
+        columnControl: [{target: 0, content: ['order']}, {target: 1, content: ['search']}],
+        filterDropDown: {columns: [{idx: 0, duplicateFilter: 'allow'}]}
+    };
+    const serverSideWarningDef = parseInitArray({columns: [{idx: 0, duplicateFilter: 'allow'}]});
+    const serverSideWarning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    applyDuplicateFilterPolicy(serverSideWarningInit, serverSideWarningDef, 1);
+
+    const doubleDefinitionIssue = 'Server-side DataTable processing is enabled and DataTables FilterDropDown and ColumnControl both define a filter for column 1;';
+    const duplicateFilterIssue = 'duplicateFilter is set to \'allow\' for column 1. This will not work with server-side processing.';
+    const solutionSuggestion = 'Please set the duplicateFilter property to \'filterDropDown\' or \'columnControl\' for this column.';
+    expect(serverSideWarning).toHaveBeenCalledWith(`${doubleDefinitionIssue} ${duplicateFilterIssue} ${solutionSuggestion}`);
+    serverSideWarning.mockRestore();
+
     expect(reinitializeExpandedDataTable(null, null)).toBe(false);
     expect(reinitializeExpandedDataTable({}, {_filterDropDownNeedsReinit: false})).toBe(false);
     expect(reinitializeExpandedDataTable({}, {_filterDropDownNeedsReinit: true, _filterDropDownReinitialized: true})).toBe(false);

@@ -40,6 +40,7 @@
         "copy:sources": "npm run copy:js",
         "coverage": "jest --config jest.config.js",
         "lint": "eslint --config eslint.config.js --ext .js --ignore-pattern '**/*.min.js' --ignore-pattern 'dist/**' --ignore-pattern '__tests__/**' --debug",
-        "minify": "terser dist/datatables-filterdropdown.js -o dist/datatables-filterdropdown.min.js --source-map \"base='dist/',url='datatables-filterdropdown.min.js.map'\" --compress reduce_vars=false --mangle --format quote_style=1"
+        "minify": "terser dist/datatables-filterdropdown.js -o dist/datatables-filterdropdown.min.js --source-map \"base='dist/',url='datatables-filterdropdown.min.js.map'\" --compress reduce_vars=false --mangle --format quote_style=1",
+        "server:server-side-test-page": "node src/test-pages/server/server-side-test-page.js"
     }
 }

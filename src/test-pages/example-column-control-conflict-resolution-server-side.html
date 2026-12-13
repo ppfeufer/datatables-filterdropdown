@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Server-side FilterDropdown + ColumnControl test page</title>
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+            integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+            crossorigin="anonymous"
+        >
+        <link
+            rel="stylesheet"
+            href="https://cdn.datatables.net/3.1.6/css/dataTables.bootstrap5.min.css"
+            integrity="sha384-OZKa6QSlaaq/LGR1sBFkYhC0c/nacIFh1chsblhDUxggC9Zb0XLEEMs95i1Kydnt"
+            crossorigin="anonymous"
+        >
+        <link
+            rel="stylesheet"
+            href="https://cdn.datatables.net/columncontrol/2.1.3/css/columnControl.bootstrap5.min.css"
+            integrity="sha384-Wk/gyUq2KPW83FLwX2RxZfE6EJg34PaQBWKfWAGJFHAiO60FC3On+ZjtZ70V+0BP"
+            crossorigin="anonymous"
+        >
+    </head>
+
+    <body class="container py-4">
+        <h1>Server-side FilterDropdown and ColumnControl conflict test</h1>
+        <h2>1. FilterDropdown owns every overlapping column</h2>
+        <p class="alert alert-info">
+            ColumnControl search is removed from column 1 only. Column 0 has no ColumnControl search. The Position search on column 2 remains.
+        </p>
+        <table id="example-default" class="table table-striped">
+            <thead><tr><th>Name</th><th>Office</th><th>Position</th></tr></thead>
+        </table>
+
+        <h2 class="mt-5">2. ColumnControl owns a selected column</h2>
+        <p class="alert alert-success">
+            Office uses <code>duplicateFilter: 'columnControl'</code>: the FilterDropdown for Office is omitted, while the ColumnControl search remains. Name keeps its FilterDropdown and has no ColumnControl search.
+        </p>
+        <table id="example-column-control" class="table table-striped mt-5">
+            <thead><tr><th>Name</th><th>Office</th><th>Position</th></tr></thead>
+        </table>
+
+        <h2 class="mt-5">3. Mixed per-column ownership</h2>
+        <p class="alert alert-warning">
+            Name uses <code>duplicateFilter: 'columnControl'</code>, so it keeps only ColumnControl search. Office uses <code>duplicateFilter: 'allow'</code>, so both FilterDropdown and ColumnControl search remain.
+        </p>
+        <table id="example-per-column" class="table table-striped mt-5">
+            <thead><tr><th>Name</th><th>Office</th><th>Position</th></tr></thead>
+        </table>
+
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+        <script src="https://cdn.datatables.net/3.1.6/js/dataTables.js" integrity="sha384-kjMsuXECk5iOSaQaDlW6suB6KfPnl2jvIbEUafAqXP/+UmkXRGxDu+LGphwJANSL" crossorigin="anonymous"></script>
+        <script src="https://cdn.datatables.net/3.1.6/js/dataTables.bootstrap5.min.js" integrity="sha384-2JCJ65zPWIsFF9Flk2ZSwukEbtRkZygX6+sTerFFqbL7dwPDVsMf2FR3r3XDAub0" crossorigin="anonymous"></script>
+        <script src="/src/datatables-filterdropdown.js"></script>
+        <script src="https://cdn.datatables.net/columncontrol/2.1.3/js/dataTables.columnControl.min.js" integrity="sha384-Q7dY+ESuONj3/cbM4qCX53hESdwRmiGEYigM7OVnF6inIcu3i8AMeI+lJosHo5/w" crossorigin="anonymous"></script>
+        <script src="https://cdn.datatables.net/columncontrol/2.1.3/js/columnControl.bootstrap5.min.js" integrity="sha384-Rup35MMlFSjLpjRSuyawqR7jdjfI9oSZLWlSeAzA3rwD6Xexs7QRBBXcdL16+Ov3" crossorigin="anonymous"></script>
+
+        <script>
+            const commonOptions = {
+                serverSide: true,
+                processing: true,
+                pageLength: 10,
+                columns: [
+                    {data: 'name', name: 'name'},
+                    {data: 'office', name: 'office'},
+                    {data: 'position', name: 'position'}
+                ],
+                ordering: {
+                    handler: true,
+                    indicators: false
+                },
+                columnControl: [
+                    {target: 0, content: ['order']},
+                    {target: 1, content: ['search']}
+                ]
+            };
+
+            new DataTable('#example-default', {
+                ...commonOptions,
+                ajax: '/test-employees/default',
+                filterDropDown: {
+                    ajax: '/test-filter-options',
+                    columns: [
+                        {idx: 0},
+                        {idx: 1}
+                    ]
+                }
+            });
+
+            new DataTable('#example-column-control', {
+                ...commonOptions,
+                ajax: '/test-employees/column-control',
+                filterDropDown: {
+                    ajax: '/test-filter-options',
+                    columns: [
+                        {idx: 0},
+                        {idx: 1, duplicateFilter: 'columnControl'}
+                    ]
+                }
+            });
+
+            new DataTable('#example-per-column', {
+                ...commonOptions,
+                ajax: '/test-employees/per-column',
+                filterDropDown: {
+                    ajax: '/test-filter-options',
+                    columns: [
+                        {idx: 0, duplicateFilter: 'columnControl'},
+                        {idx: 1, duplicateFilter: 'allow'}
+                    ]
+                }
+            });
+        </script>
+    </body>
+</html>
