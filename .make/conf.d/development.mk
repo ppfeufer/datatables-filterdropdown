@@ -18,9 +18,14 @@ build:
 	@echo "Building distributable files …"
 	@npm run build
 
+.PHONY: readme-changelog
+readme-changelog:
+	@/usr/bin/env python3 .make/update_readme_changelog.py
+
 help::
 	@echo "  $(TEXT_UNDERLINE)Development:$(TEXT_UNDERLINE_END)"
 	@echo "    build                     Build distributable files (bundle + minify)"
 	@echo "    lint-js                   Lint JavaScript files"
 	@echo "    minify-js                 Minify JavaScript files"
+	@echo "    readme-changelog          Update README.md with the latest released changelog section"
 	@echo ""
