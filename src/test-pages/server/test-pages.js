@@ -3,12 +3,61 @@
 'use strict';
 
 import http from 'node:http';
+import {readdirSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {extname, resolve} from 'node:path';
 
 const projectRoot = resolve(process.cwd());
 const testPagesRoot = resolve(projectRoot, 'src/test-pages');
 const port = Number(process.env.PORT || 3000);
+const additionalTestPages = [];
+
+const folderTestPages = readdirSync(testPagesRoot, {withFileTypes: true})
+    .filter((entry) => entry.isFile() && extname(entry.name).toLowerCase() === '.html')
+    .map((entry) => ({
+        route: `/${entry.name}`,
+        file: entry.name
+    }));
+
+const testPages = [...folderTestPages];
+
+for (const additionalPage of additionalTestPages) {
+    if (!testPages.some((page) => page.route === additionalPage.route)) {
+        testPages.push(additionalPage);
+    }
+}
+
+function testPageIndexHtml () {
+    const links = testPages
+        .toSorted((left, right) => left.route.localeCompare(right.route))
+        .map((page) => `<li class="list-group-item"><a class="text-decoration-none" href="${page.route}">${page.route}</a></li>`)
+        .join('');
+
+    return `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>DataTables Test Pages</title>
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        >
+    </head>
+    <body class="bg-light">
+        <main class="container py-5">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h1 class="h4 mb-0">DataTables Test Pages</h1>
+                </div>
+                <ul class="list-group list-group-flush">
+                    ${links}
+                </ul>
+            </div>
+        </main>
+    </body>
+</html>`;
+}
 
 const employees = [
     ['Tiger Nixon', 'Edinburgh', 'System Architect'],
@@ -160,11 +209,34 @@ function employeeData (query) {
 
 async function serveStatic (response, pathname) {
     let filePath;
+    const normalizedPath = pathname !== '/' && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+    const testPage = testPages.find((page) => {
+        const normalizedRoute = page.route.endsWith('/') ? page.route.slice(0, -1) : page.route;
+        const routeWithHtmlAlias = normalizedRoute.endsWith('.html') ? normalizedRoute.slice(0, -5) : normalizedRoute;
+
+        return normalizedRoute === normalizedPath
+            || routeWithHtmlAlias === normalizedPath // jshint ignore:line
+            || `${routeWithHtmlAlias}/` === normalizedPath // jshint ignore:line
+            || page.route === pathname; // jshint ignore:line
+    });
 
     if (pathname === '/' || pathname === '/index.html') {
-        filePath = resolve(testPagesRoot, 'example-column-control-conflict-resolution-server-side.html');
+        response.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store'
+        });
+        response.end(testPageIndexHtml());
+        return;
+    } else if (testPage) {
+        filePath = testPage.file.includes('/') ? resolve(projectRoot, testPage.file) : resolve(testPagesRoot, testPage.file);
+    } else if (pathname === '/datatables-filterdropdown.js') {
+        filePath = resolve(projectRoot, 'src/datatables-filterdropdown.js');
+    } else if (pathname === '/datatables-filterdropdown.min.js') {
+        filePath = resolve(projectRoot, 'dist/datatables-filterdropdown.min.js');
     } else if (pathname === '/src/datatables-filterdropdown.js') {
         filePath = resolve(projectRoot, 'src/datatables-filterdropdown.js');
+    } else if (pathname === '/src/datatables-filterdropdown.min.js') {
+        filePath = resolve(projectRoot, 'dist/datatables-filterdropdown.min.js');
     } else if (pathname.startsWith('/src/test-pages/')) {
         filePath = resolve(projectRoot, pathname.slice(1));
     } else {
@@ -190,7 +262,7 @@ async function serveStatic (response, pathname) {
     }
 }
 
-const serverSideTestPage = http.createServer(async (request, response) => {
+const serveTestPages = http.createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
 
     if (url.pathname.startsWith('/test-employees/')) {
@@ -218,6 +290,12 @@ const serverSideTestPage = http.createServer(async (request, response) => {
     await serveStatic(response, url.pathname);
 });
 
-serverSideTestPage.listen(port, '0.0.0.0', () => {
-    console.log(`Server-side conflict test: http://localhost:${port}`);
+serveTestPages.listen(port, '0.0.0.0', () => {
+    console.log('Server-side test pages:\n');
+    console.log(`  http://localhost:${port} (Index Page)\n`);
+    console.log('  Available Test Pages:');
+
+    for (const testPage of testPages) {
+        console.log(`  http://localhost:${port}${testPage.route}`);
+    }
 });
