@@ -35,8 +35,9 @@ ______________________________________________________________________
 - [Frequently Asked Questions](#frequently-asked-questions)
   - [I have a column with HTML-styled data, and the option list of its dropdown still contains parts of the HTML. How do I filter by the plain value only?](#i-have-a-column-with-html-styled-data-and-the-option-list-of-its-dropdown-still-contains-parts-of-the-html-how-do-i-filter-by-the-plain-value-only)
 - [Changelog](#changelog)
-  - [0.0.6 - 2026-09-24](#006---2026-09-24)
-    - [Fixed](#fixed)
+  - [0.0.7 - 2026-12-13](#007---2026-12-13)
+    - [Added](#added)
+    - [Miscellaneous](#miscellaneous)
 
 <!-- mdformat-toc end -->
 
@@ -417,12 +418,23 @@ instead. Use `columns[].title` to set the correct title for the dropdown element
 
 ## Changelog<a name="changelog"></a>
 
-### [0.0.6](https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.5...v0.0.6) - 2026-09-24<a name="006---2026-09-24"></a>
+### [0.0.7](https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.6...v0.0.7) - 2026-12-13<a name="007---2026-12-13"></a>
 
-#### Fixed<a name="fixed"></a>
+#### Added<a name="added"></a>
 
-- `maxWidth` option was not working as expected, now it is properly limiting the
-  width of the dropdowns when set to a value
+- Load guard to prevent the extension from being loaded multiple times
+- `columnControl` conflict resolution, see
+  [README](https://github.com/ppfeufer/datatables-filterdropdown/blob/master/README.md#columncontrol-conflicts)
+  for details
+- A warning to the browser console when server-side rendering is active and
+  FilterDropDown and ColumnControl define a filter for the same column with
+  `duplicateFilter: 'allow'`, as this will not work with server-side processing, and
+  the warning will suggest to set the `duplicateFilter` property to `'filterDropDown'`
+  or `'columnControl'` for this column
+
+#### Miscellaneous<a name="miscellaneous"></a>
+
+- Some minor code improvements
 
 See the [full changelog](https://github.com/ppfeufer/datatables-filterdropdown/blob/master/CHANGELOG.md).
 
