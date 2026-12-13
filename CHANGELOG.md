@@ -48,6 +48,8 @@ Section Order:
 
 <!-- Your changes go here -->
 
+## [0.0.7] - 2026-12-13
+
 ### Added
 
 - Load guard to prevent the extension from being loaded multiple times
@@ -124,6 +126,7 @@ Section Order:
 [0.0.4]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.3...v0.0.4 "v0.0.4"
 [0.0.5]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.4...v0.0.5 "v0.0.5"
 [0.0.6]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.5...v0.0.6 "v0.0.6"
-[in development]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.6...HEAD "In Development"
+[0.0.7]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.6...v0.0.7 "v0.0.7"
+[in development]: https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.7...HEAD "In Development"
 [keep a changelog]: http://keepachangelog.com/ "Keep a Changelog"
 [semantic versioning]: http://semver.org/ "Semantic Versioning"
