@@ -34,6 +34,9 @@ ______________________________________________________________________
 - [Supported Library Versions](#supported-library-versions)
 - [Frequently Asked Questions](#frequently-asked-questions)
   - [I have a column with HTML-styled data, and the option list of its dropdown still contains parts of the HTML. How do I filter by the plain value only?](#i-have-a-column-with-html-styled-data-and-the-option-list-of-its-dropdown-still-contains-parts-of-the-html-how-do-i-filter-by-the-plain-value-only)
+- [Changelog](#changelog)
+  - [0.0.6 - 2026-09-24](#006---2026-09-24)
+    - [Fixed](#fixed)
 
 <!-- mdformat-toc end -->
 
@@ -409,3 +412,18 @@ No reinitialization is needed when:
 
 Add an invisible column containing only the plain values and filter by that column
 instead. Use `columns[].title` to set the correct title for the dropdown element.
+
+<!-- changelog:generated:start -->
+
+## Changelog<a name="changelog"></a>
+
+### [0.0.6](https://github.com/ppfeufer/datatables-filterdropdown/compare/v0.0.5...v0.0.6) - 2026-09-24<a name="006---2026-09-24"></a>
+
+#### Fixed<a name="fixed"></a>
+
+- `maxWidth` option was not working as expected, now it is properly limiting the
+  width of the dropdowns when set to a value
+
+See the [full changelog](https://github.com/ppfeufer/datatables-filterdropdown/blob/master/CHANGELOG.md).
+
+<!-- changelog:generated:end -->

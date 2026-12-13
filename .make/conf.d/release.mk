@@ -30,7 +30,10 @@ prepare-release:
 	else \
 		echo "$(TEXT_BOLD)Release$(TEXT_BOLD_END) version detected."; \
 		sed -i -E "\|\[in development\]\: |s|\]\: .*|\]\: $(GIT__GIT_REPOSITORY)/compare/v$$new_version...HEAD \"In Development\"|g" CHANGELOG.md; \
-	fi;
+	fi; \
+	# Update README.md requirements and changelog sections \
+	/usr/bin/env python3 .make/update_readme_changelog.py; \
+	echo "Release preparation complete. Please review the changes and commit them."
 
 # Create a new release archive
 .PHONY: release-archive
