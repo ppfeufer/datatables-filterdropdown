@@ -776,7 +776,22 @@
 
                 if (!initObj._filterDropDownAllowWarnings.includes(idx)) {
                     initObj._filterDropDownAllowWarnings.push(idx);
-                    console.warn(`DataTables FilterDropdown and ColumnControl both define a filter for column ${idx + 1}; duplicateFilter is set to 'allow'.`);
+
+                    if (initObj.serverSide === true) {
+                        const doubleDefinitionIssue = `Server-side DataTable processing is enabled and DataTables FilterDropDown and ColumnControl both define a filter for column ${idx + 1};`;
+                        const duplicateFilterIssue = `duplicateFilter is set to 'allow' for column ${idx + 1}. This will not work with server-side processing.`;
+                        const solutionSuggestion = 'Please set the duplicateFilter property to \'filterDropDown\' or \'columnControl\' for this column.';
+                        const serverSideWarning = `${doubleDefinitionIssue} ${duplicateFilterIssue} ${solutionSuggestion}`;
+
+                        console.warn(serverSideWarning);
+                    } else {
+                        const doubleDefinitionIssue = `DataTables FilterDropDown and ColumnControl both define a filter for column ${idx + 1};`;
+                        const duplicateFilterIssue = 'duplicateFilter is set to \'allow\' for this column. This might lead to unexpected behavior.';
+                        const solutionSuggestion = 'Please set the duplicateFilter property to \'filterDropDown\' or \'columnControl\' for this column.';
+                        const clientSideWarning = `${doubleDefinitionIssue} ${duplicateFilterIssue} ${solutionSuggestion}`;
+
+                        console.warn(clientSideWarning);
+                    }
                 }
             } else {
                 ownedByFilterDropdown.push(idx);
